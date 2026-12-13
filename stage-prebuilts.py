@@ -113,6 +113,27 @@ def stage(firmware, output):
     (output / "SHA256SUMS").write_text(manifest)
 
 
+def fill_prebuilts(staged, destination):
+    staged_paths = {path.relative_to(staged) for path in staged.rglob("*") if path.is_file()}
+    existing_paths = set()
+    for path in destination.rglob("*"):
+        if path.is_symlink():
+            raise ValueError(f"Unexpected symlink in {destination}: {path}")
+        if path.is_file():
+            existing_paths.add(path.relative_to(destination))
+    if not existing_paths <= staged_paths:
+        raise ValueError(f"Unexpected file layout in {destination}")
+
+    # Verify every existing file before filling the files absent from a checkout.
+    for path in sorted(existing_paths):
+        if digest(destination / path) != digest(staged / path):
+            raise ValueError(f"SHA-256 mismatch for {destination / path}")
+    for path in sorted(staged_paths - existing_paths):
+        target = destination / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.hardlink_to(staged / path)
+
+
 def main():
     parser = argparse.ArgumentParser(description="Stage the verified mist HyperOS 4 kernel")
     parser.add_argument("firmware", type=Path, help="Unpacked HyperOS 4 firmware directory")
@@ -120,18 +141,14 @@ def main():
     repository = Path(__file__).resolve().parent
     verify_checksums(args.firmware / "images", repository / "stock-images.sha256")
     destination = repository / "prebuilts"
+    if destination.is_symlink():
+        raise ValueError(f"Unexpected symlink: {destination}")
     with tempfile.TemporaryDirectory(prefix=".prebuilts-", dir=repository) as temporary:
         output = Path(temporary) / "prebuilts"
         output.mkdir()
         stage(args.firmware, output)
         if destination.exists():
-            staged_paths = {path.relative_to(output) for path in output.rglob("*") if path.is_file()}
-            existing_paths = {
-                path.relative_to(destination) for path in destination.rglob("*") if path.is_file()
-            }
-            if staged_paths != existing_paths:
-                raise ValueError(f"Unexpected file layout in {destination}")
-            verify_checksums(destination, output / "SHA256SUMS")
+            fill_prebuilts(output, destination)
         else:
             output.rename(destination)
     print(f"Verified stock kernel artifacts in {destination}")
