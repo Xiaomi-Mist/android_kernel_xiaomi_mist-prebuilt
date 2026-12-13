@@ -43,7 +43,7 @@ def verify_checksums(directory, manifest):
 
 def stock_load_list(path):
     return list(dict.fromkeys(
-        Path(line).name for line in path.read_text().splitlines() if line.strip()
+        Path(line.strip()).name for line in path.read_text().splitlines() if line.strip()
     ))
 
 
@@ -125,6 +125,12 @@ def main():
         output.mkdir()
         stage(args.firmware, output)
         if destination.exists():
+            staged_paths = {path.relative_to(output) for path in output.rglob("*") if path.is_file()}
+            existing_paths = {
+                path.relative_to(destination) for path in destination.rglob("*") if path.is_file()
+            }
+            if staged_paths != existing_paths:
+                raise ValueError(f"Unexpected file layout in {destination}")
             verify_checksums(destination, output / "SHA256SUMS")
         else:
             output.rename(destination)
