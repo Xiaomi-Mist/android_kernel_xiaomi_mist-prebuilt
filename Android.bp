@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+
+mist_kernel_headers_prebuilt {
+    name: "generated_kernel_includes",
+    enabled: select(soong_config_variable("mist_kernel", "use_prebuilt_headers"), {
+        true: true,
+        default: false,
+    }),
+    prefer: true,
+    export_include_dirs: ["uapi/include"],
+}
