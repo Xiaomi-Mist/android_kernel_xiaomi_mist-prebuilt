@@ -24,7 +24,10 @@ For compatibility with Android's libc, the export runs the existing LineageOS
 associated license texts are in `LICENSES/`.
 
 The DTB, DTBO, and Xiaomi/Qualcomm vendor and recovery modules are supplied by
-the local firmware staging step.
+the local firmware staging step. Staging uses `fdtput` from
+`device-tree-compiler` to remove the incomplete PM7250B `socd` CPU cooling
+map from the stock DTBO. It replaces the previously staged, verified stock
+DTBO in existing checkouts.
 
 After extracting the OTA payload, unpack the boot and vendor boot components
 under `boot_components/`, vendor boot and recovery ramdisks under
